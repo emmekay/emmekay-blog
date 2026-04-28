@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# emmekay-blog
 
-## Getting Started
+Personal blog + portfolio site for Emilia Kobina, with an AI chatbot that answers questions about projects and background.
 
-First, run the development server:
+Built with [Next.js 15](https://nextjs.org) (App Router), TypeScript, Tailwind CSS v4, MDX, and the OpenAI API.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Features
+
+- **MDX blog** — posts live in `content/posts/*.mdx`, frontmatter parsed with `gray-matter`.
+- **Projects page** — edit the list in `src/lib/projects.ts`.
+- **AI chatbot** — floating widget powered by OpenAI, grounded in site content via a system prompt.
+- **Syntax highlighting** — `rehype-highlight` with GitHub Dark theme.
+- **Static generation** — blog posts are pre-rendered with `generateStaticParams`.
+
+## Project layout
+
+```
+src/
+  app/
+    api/chat/route.ts    # POST /api/chat — OpenAI proxy
+    blog/[slug]/page.tsx # dynamic post page
+    blog/page.tsx        # post index
+    projects/page.tsx
+    about/page.tsx
+    page.tsx             # home
+    layout.tsx
+  components/
+    Navbar.tsx
+    Footer.tsx
+    PostCard.tsx
+    Chatbot.tsx
+  lib/
+    site.ts              # site config (name, nav, bio)
+    posts.ts             # MDX loader
+    projects.ts          # project list
+    utils.ts
+content/
+  posts/*.mdx            # blog posts
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Getting started
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Install dependencies:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   npm install
+   ```
 
-## Learn More
+2. Copy the env file and add your OpenAI key:
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   cp .env.example .env.local
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+3. Run the dev server:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```bash
+   npm run dev
+   ```
 
-## Deploy on Vercel
+   Open [http://localhost:3000](http://localhost:3000).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Writing a new post
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Create a file in `content/posts/my-post.mdx`:
+
+```mdx
+---
+title: "My Post Title"
+description: "A short summary"
+date: "2026-05-01"
+tags: ["ai", "career"]
+---
+
+Write your content here. MDX supports standard Markdown plus GFM tables, task lists, and code blocks.
+```
+
+The post will appear automatically on `/blog` and `/`.
+
+Set `draft: true` in frontmatter to hide a post.
+
+## Deployment
+
+Designed for Vercel. Set `OPENAI_API_KEY` in the project environment variables before deploying.
+
+```bash
+npm run build
+npm run start
+```

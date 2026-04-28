@@ -1,0 +1,72 @@
+---
+title: "RAG evals catch things that vibes don't"
+description: "A small eval harness for a RAG demo found a real retrieval failure on the first run. Here's what it caught and why the pattern matters."
+date: "2026-04-28"
+tags: ["ai", "rag", "evals", "testing"]
+---
+
+Most RAG demos on GitHub have three files: an `app.py`, a `requirements.txt`, and a README that says "how to run." They don't have evals. They don't measure anything. The author shipped it once, it "worked," and now it's frozen.
+
+That's not how RAG behaves in production. Retrieval quality drifts when docs change, when chunking strategy changes, when embedding models change. Answer quality drifts when prompts change, when models change. Without evals, you learn about regressions from angry customers.
+
+I built a small RAG app this week with a real eval harness attached. The point isn't the RAG app. The point is the eval.
+
+## The four things I measured
+
+Every test case runs four checks. Each one answers a different question.
+
+**Retrieval hit rate.** Did the expected chunk appear in the top-k retrieved results? Binary pass/fail per case. If retrieval misses, nothing else matters.
+
+**Top-1 similarity.** What's the similarity score of the highest-ranked chunk? Tracked, not pass/fail. Lets me see retrieval quality drift even when the hit rate stays green.
+
+**Answer correctness.** An LLM-as-judge grades each generated answer against a reference answer on a 1-5 scale. Threshold for pass is 3. Catches the case where retrieval is fine but the model hallucinates around it.
+
+**Latency.** End-to-end time from question to answer. Tracked, not pass/fail. P50 latency is how users actually experience the product.
+
+## What the eval caught
+
+On the first full run, 11 of 12 cases passed. The one failure is more interesting than the passes.
+
+> **Case `model-fastest`** — Question: "Which model is best for low-latency autocomplete use cases?"
+>
+> The expected chunk phrase `northstar-small` did not appear in the top-3 retrieved chunks. The LLM-as-judge still scored the generated answer 4/5 because the model degraded gracefully from adjacent context.
+
+The failure mode is semantic, not mechanical. The question uses "fastest" and "best" while the doc uses "optimized for low-latency" and the actual model name. The embedding similarity for the user's phrasing pulled toward other latency-adjacent paragraphs and ranked the correct chunk below the top-3.
+
+Without the eval, the demo would ship looking fine. With the eval, I know where retrieval falls off and can plan a fix (query rewriting, hybrid search, better chunking, or a domain-specific embedding model).
+
+This is the whole point of having an eval. It catches the specific shape of the failure early, at a cost of about $0.15 per full run.
+
+## The honest caveats
+
+These caveats are on purpose. They are the bar I would hold a production eval to.
+
+12 test cases is too few. Real evals run 100+ cases per release. This set is sized to run fast and cost under $0.20 per full run.
+
+LLM-as-judge has biases. It tends to favor longer answers and its own stylistic preferences. Production evals use multiple judges and calibrate against human labels.
+
+Retrieval check by substring match is a crude proxy. A better check is semantic similarity between the retrieved chunk and a human-annotated gold chunk. I went with substring for simplicity and because the output shows you which chunks retrieved, so human spot-checking stays easy.
+
+No adversarial tests. A real eval set includes out-of-scope questions ("what's the weather in Tokyo?") and edge cases (typos, multiple questions in one turn, null input). That's the next iteration.
+
+## What production would look like
+
+If I were shipping this for real I would add:
+
+A retrieval gold-chunks file per golden question. Measure precision and recall against annotated targets, not a substring.
+
+Adversarial test cases. Out-of-scope questions, typos, multi-part questions, ambiguous questions.
+
+Multi-judge grading. At least two judge models, plus a periodic human-labeled calibration set.
+
+Latency SLIs tracked over time with regression alerts.
+
+Retrieval experiments. Compare paragraph-based chunking vs. semantic chunking. Compare top-k values. Compare embedding models. Run the harness against each and pick the best combination.
+
+A test set that grows. Every customer-reported failure becomes a new test case.
+
+Those are the steps over the next week, not the next year. Evals are work you do continuously, not a one-time setup.
+
+## Code
+
+Repo with the full eval harness: [github.com/emmekay/rag-eval-harness](https://github.com/emmekay/rag-eval-harness).

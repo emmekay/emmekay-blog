@@ -1,0 +1,52 @@
+---
+title: "The multilingual AI pattern most teams still use is outdated"
+description: "Why the translate-in, generate-in-English, translate-back architecture is a workaround you probably no longer need — and what I built to test it."
+date: "2026-04-27"
+tags: ["ai", "multilingual", "rag", "voice-ai", "architecture"]
+---
+
+The standard architecture for multilingual AI chat apps with voice output has become outdated. Most teams are still using it anyway. I used it myself last year.
+
+The typical pattern: user speaks or types in Spanish. Input is transcribed or passed as text. Translated to English. Sent to the LLM. Reply translated back. Speech synthesized in Spanish. Five steps, two translation services, two voices.
+
+I built a project with that exact pattern last year. It worked, but 4-second latency per turn made it unusable in production. It's the architecture nearly every reference diagram still shows, and it's what makes voice feel laggy and chat feel broken.
+
+It exists because it had to. When LLMs only spoke English well, translation layers were the workaround. No one seems to have re-checked whether the workaround is still necessary.
+
+## So I spent a day testing it
+
+I built a 10-language voice agent on OpenAI's stack to see whether the workaround is still necessary. It isn't.
+
+The demo covers the top 10 languages spoken in US homes: English, Spanish, Chinese, Tagalog, Vietnamese, Arabic, French, Korean, Russian, Portuguese. Customer support use case. One model for chat (`gpt-4o-mini`), one for voice (`gpt-4o-mini-tts`). No translation service, no per-language contact flow, no separate voice per language. Users can switch language mid-conversation and the agent follows without commenting on it.
+
+## What the tests showed
+
+I wrote a 10-language test harness to check it. 10 out of 10 responded correctly, end-to-end. Reply language matched input every time. Spanish-to-French mid-conversation switch worked without special handling. The workflow became `user → model in target language → TTS → user`. Two steps, not five.
+
+Two honest caveats.
+
+**Tagalog was a soft-check in my eval** — less consistent than Spanish or French, so I run it through but don't fail the suite on it. The pattern still wins; the quality floor is model-dependent.
+
+**End-to-end chat + TTS latency was 5–8 seconds per turn.** Not real-time voice (use the Realtime API for that), but same order as the old pattern while doing fewer things.
+
+## What you gain, give up, can't escape
+
+**Gain:** fewer services to monitor, fewer auth boundaries, mid-conversation language switching for free, one eval pipeline instead of one per language.
+
+**Can't escape:** the hard problems. Evals are still hard. Tagalog is still weaker than Spanish no matter what stack you use. The model is the constraint, not the architecture around it.
+
+## When the old pattern still wins
+
+The old pattern still wins in a few cases:
+
+- Regulated environments where a separate translation service is audited as a control.
+- Domains where the model specifically underperforms — specialized medical or legal vocabulary in a minor language.
+- Languages the model doesn't support at all.
+
+If any of those apply, keep the translation layer. If none apply, consider whether you still need the workaround.
+
+## Code
+
+Repo with the full demo and test harness: [github.com/emmekay/multilingual-voice-agent](https://github.com/emmekay/multilingual-voice-agent).
+
+Tell me where I'm wrong. Especially if you've had the old pattern work better in a context where this one would lose.
